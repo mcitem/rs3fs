@@ -18,18 +18,24 @@ pub(crate) enum Appearance {
 impl Global for Appearance {}
 
 pub(crate) fn init(cx: &mut App) {
-    let preference = settings_path()
+    let preference: Appearance = settings_path()
         .and_then(|path| Ok(serde_json::from_slice(&std::fs::read(path)?)?))
         .unwrap_or_default();
     cx.set_global::<Appearance>(preference);
+    #[cfg(windows)]
+    crate::ui::tray::set_appearance(preference.tray_dark_mode());
 }
 
 pub(crate) fn attach(window: &mut Window, cx: &mut App) {
     apply(window, cx);
     window
         .observe_window_appearance(|window, cx| {
-            if *cx.global::<Appearance>() == Appearance::System {
+            let preference = *cx.global::<Appearance>();
+            if preference == Appearance::System {
                 apply(window, cx);
+            } else {
+                // Keep the native titlebar aligned when Windows broadcasts WM_SETTINGCHANGE.
+                apply_native_titlebar(window, preference == Appearance::Dark);
             }
         })
         .detach();
@@ -42,13 +48,28 @@ pub(crate) fn set(preference: Appearance, window: &mut Window, cx: &mut App) -> 
     Ok(())
 }
 
+impl Appearance {
+    #[cfg(windows)]
+    fn tray_dark_mode(self) -> Option<bool> {
+        match self {
+            Self::System => None,
+            Self::Light => Some(false),
+            Self::Dark => Some(true),
+        }
+    }
+}
+
 fn apply(window: &mut Window, cx: &mut App) {
-    let mode = match cx.global::<Appearance>() {
+    let preference = *cx.global::<Appearance>();
+    let mode = match preference {
         Appearance::System => ThemeMode::from(window.appearance()),
         Appearance::Light => ThemeMode::Light,
         Appearance::Dark => ThemeMode::Dark,
     };
     Theme::change(mode, Some(window), cx);
+    apply_native_titlebar(window, mode.is_dark());
+    #[cfg(windows)]
+    crate::ui::tray::set_appearance(preference.tray_dark_mode());
     let mut highlight = (*cx.theme().highlight_theme).clone();
     highlight.name = if mode.is_dark() {
         "Dark Modern"
@@ -66,6 +87,26 @@ fn apply(window: &mut Window, cx: &mut App) {
     Theme::update(cx, |theme| theme.highlight_theme = Arc::new(highlight));
     crate::ui::zoom::apply(cx);
 }
+
+#[cfg(windows)]
+fn apply_native_titlebar(window: &Window, dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+    let Some(hwnd) = crate::ui::tray::window_hwnd(window) else {
+        return;
+    };
+    let enabled: i32 = i32::from(dark);
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            &enabled as *const _ as _,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_native_titlebar(_: &Window, _: bool) {}
 
 fn modern_highlight(dark: bool) -> HighlightThemeStyle {
     // Modern inherits the VS Code Dark+/Light+ token colors. Map those

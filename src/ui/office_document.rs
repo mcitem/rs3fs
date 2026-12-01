@@ -172,6 +172,7 @@ fn parse(xml: &str) -> Result<Document<'_>> {
         ParsingOptions {
             allow_dtd: false,
             nodes_limit: 500_000,
+            entity_resolver: None,
         },
     )?)
 }

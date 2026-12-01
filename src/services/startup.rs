@@ -79,7 +79,7 @@ mod platform {
     }
 
     fn has_code(error: &Error, code: u32) -> bool {
-        error.code() == HRESULT::from_win32(code)
+        error.code() == HRESULT::from_components(1, 7, code)
     }
 
     fn command_for(executable: &Path) -> Vec<u16> {

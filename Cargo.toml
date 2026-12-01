@@ -14,7 +14,7 @@ http-body-util = "0.1"
 futures-util = "0.3"
 tokio-util = "0.7"
 base64 = "0.23"
-gpui-kit = { version = "=0.10.0", features = [
+gpui-kit = { version = "=0.11.0", features = [
     "tree-sitter-bash", "tree-sitter-css", "tree-sitter-html",
     "tree-sitter-javascript", "tree-sitter-markdown", "tree-sitter-markdown-inline",
     "tree-sitter-python", "tree-sitter-rust", "tree-sitter-toml",
@@ -28,7 +28,7 @@ aws-config = { version = "1", default-features = false, features = ["default-htt
 aws-sdk-s3 = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
 percent-encoding = "2"
 md-5 = "0.11"
-notify = "8.2"
+notify = "9.0"
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -39,15 +39,15 @@ url = "2"
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [target.'cfg(windows)'.dependencies]
-zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-roxmltree = "0.20"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+roxmltree = "0.21"
 sha2 = "0.11"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
-windows = { version = "0.62", features = ["Data_Pdf", "Storage_Streams", "Graphics_Imaging", "Win32_System_WinRT", "Win32_System_Com", "Win32_UI_Shell"] }
-windows-registry = "0.6.1"
+windows = { version = "0.101", features = ["Data_Pdf", "Storage_Streams", "Graphics_Imaging", "Win32_System_WinRT", "Win32_System_Com", "Win32_UI_Shell"] }
+windows-registry = "0.101"
 raw-window-handle = "0.6"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_UI_Input_Touch", "Win32_UI_Shell", "Win32_UI_TabletPC", "Win32_UI_WindowsAndMessaging"] }
-cfb = "0.14"
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry", "Win32_UI_Input_Touch", "Win32_UI_Shell", "Win32_UI_TabletPC", "Win32_UI_WindowsAndMessaging"] }
+cfb = "0.16"
 encoding_rs = "0.8"
 
 [profile.dev]

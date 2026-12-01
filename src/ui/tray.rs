@@ -1,15 +1,22 @@
 use anyhow::{Context, Result};
 use std::{
     cell::{Cell, RefCell},
+    ffi::c_void,
     fs::{File, OpenOptions, TryLockError},
     ptr::null_mut,
+    sync::{
+        OnceLock,
+        atomic::{AtomicU8, Ordering},
+    },
     time::Duration,
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use windows_sys::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
-        System::LibraryLoader::GetModuleHandleW,
+        System::LibraryLoader::{
+            GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+        },
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     w,
@@ -27,6 +34,21 @@ const EXIT_MENU: i32 = 2;
 const PAUSE_SYNC_MENU: i32 = 3;
 const TRAY_ICON_ID: u32 = 1;
 const APP_ICON: u16 = 101;
+
+const TRAY_MENU_SYSTEM: u8 = 0;
+const TRAY_MENU_LIGHT: u8 = 1;
+const TRAY_MENU_DARK: u8 = 2;
+
+static TRAY_MENU_THEME: AtomicU8 = AtomicU8::new(TRAY_MENU_SYSTEM);
+
+pub(crate) fn set_appearance(dark: Option<bool>) {
+    let mode = match dark {
+        None => TRAY_MENU_SYSTEM,
+        Some(false) => TRAY_MENU_LIGHT,
+        Some(true) => TRAY_MENU_DARK,
+    };
+    TRAY_MENU_THEME.store(mode, Ordering::Relaxed);
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Event {
@@ -360,8 +382,49 @@ fn tray_menu_anchor(window: HWND, notification: u32, wparam: WPARAM, lparam: LPA
     point
 }
 
+fn apply_menu_theme(hwnd: HWND) {
+    type AllowDarkModeForWindow = unsafe extern "system" fn(HWND, i32) -> i32;
+    type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;
+    type FlushMenuThemes = unsafe extern "system" fn();
+
+    static UXTHEME: OnceLock<isize> = OnceLock::new();
+    let module = *UXTHEME.get_or_init(|| unsafe {
+        LoadLibraryExW(
+            w!("uxtheme.dll"),
+            std::ptr::null_mut(),
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        ) as isize
+    });
+    if module == 0 {
+        return;
+    }
+    let module = module as *mut c_void;
+
+    let (preferred_mode, allow_window) = match TRAY_MENU_THEME.load(Ordering::Relaxed) {
+        TRAY_MENU_DARK => (2, 1),  // ForceDark
+        TRAY_MENU_LIGHT => (3, 0), // ForceLight
+        _ => (1, 1),               // AllowDark (follow system)
+    };
+
+    unsafe {
+        if let Some(function) = GetProcAddress(module, 133usize as *const u8) {
+            let function: AllowDarkModeForWindow = std::mem::transmute(function);
+            let _ = function(hwnd, allow_window);
+        }
+        if let Some(function) = GetProcAddress(module, 135usize as *const u8) {
+            let function: SetPreferredAppMode = std::mem::transmute(function);
+            let _ = function(preferred_mode);
+        }
+        if let Some(function) = GetProcAddress(module, 136usize as *const u8) {
+            let function: FlushMenuThemes = std::mem::transmute(function);
+            function();
+        }
+    }
+}
+
 fn show_menu(window: HWND, point: POINT) {
     unsafe {
+        apply_menu_theme(window);
         let menu = CreatePopupMenu();
         if menu.is_null() {
             return;
